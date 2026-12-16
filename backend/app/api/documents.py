@@ -62,7 +62,12 @@ async def upload_documents(
         content = await f.read()
         mime = f.content_type or "application/pdf"
         key = storage.save(user.company_id, f.filename or "documento.pdf", content)
-        result = classifier.classify(f.filename or "documento.pdf", content, mime)
+        company_classifier = (
+            GeminiDocumentClassifier(api_key=user.company.ai_api_key)
+            if user.company.ai_api_key and user.company.ai_provider == "gemini"
+            else classifier
+        )
+        result = company_classifier.classify(f.filename or "documento.pdf", content, mime)
 
         doc = Document(
             company_id=user.company_id,

@@ -62,6 +62,9 @@ export function App() {
   const [profileUnspsc, setProfileUnspsc] = useState("");
   const [profileEmail, setProfileEmail] = useState("");
   const [tracked, setTracked] = useState<any[]>([]);
+  const [aiProvider, setAiProvider] = useState("gemini");
+  const [aiApiKey, setAiApiKey] = useState("");
+  const [aiStatus, setAiStatus] = useState("");
 
   useEffect(() => {
     if (token) {
@@ -69,6 +72,12 @@ export function App() {
       loadAlerts();
       loadProfiles();
       loadTracked();
+      apiFetch<{ ai_provider: string; masked_key: string }>("/auth/ai-config")
+        .then((res) => {
+          setAiProvider(res.ai_provider || "gemini");
+          if (res.masked_key) setAiStatus(`Key actual: ${res.masked_key}`);
+        })
+        .catch(() => {});
       apiFetch<SecopProcess[]>("/secop/search").then(setProcesses).catch(() => {});
     }
   }, [token]);
@@ -135,6 +144,16 @@ export function App() {
     setProfileUnspsc("");
     setProfileEmail("");
     await loadProfiles();
+  }
+
+  async function handleSaveAiConfig(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await apiFetch<{ ai_provider: string; has_key: boolean }>("/auth/ai-config", {
+      method: "PUT",
+      body: JSON.stringify({ ai_provider: aiProvider, ai_api_key: aiApiKey }),
+    });
+    setAiApiKey("");
+    setAiStatus(res.has_key ? `Guardada (${res.ai_provider})` : "Sin API Key");
   }
 
   async function handleAnalyzePliego(processId: string, file: File) {
@@ -341,6 +360,26 @@ export function App() {
 
         {tab === "secop" && (
           <div>
+            <div style={{ background: "#fff", padding: 16, borderRadius: 8, border: "1px solid #e2e8f0", marginBottom: 16 }}>
+              <h4 style={{ marginTop: 0, marginBottom: 10 }}>Configuración de IA (Tu API Key)</h4>
+              <form onSubmit={handleSaveAiConfig} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <select value={aiProvider} onChange={(e) => setAiProvider(e.target.value)} style={inputStyle}>
+                  <option value="gemini">Google Gemini</option>
+                  <option value="openai">OpenAI (GPT)</option>
+                  <option value="anthropic">Anthropic (Claude)</option>
+                  <option value="openrouter">OpenRouter</option>
+                </select>
+                <input
+                  type="password"
+                  placeholder="Pega tu API Key aquí"
+                  value={aiApiKey}
+                  onChange={(e) => setAiApiKey(e.target.value)}
+                  style={{ ...inputStyle, flex: 1, minWidth: 220 }}
+                />
+                <button type="submit" style={btnPrimary}>Guardar API Key</button>
+                {aiStatus && <span style={{ fontSize: 12, color: "#15803d" }}>{aiStatus}</span>}
+              </form>
+            </div>
             <div style={{ background: "#fff", padding: 16, borderRadius: 8, border: "1px solid #e2e8f0", marginBottom: 20 }}>
               <h4 style={{ marginTop: 0, marginBottom: 10 }}>Perfiles de Vigilancia Automática ({profiles.length})</h4>
               <form onSubmit={handleCreateProfile} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

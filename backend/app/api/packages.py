@@ -113,7 +113,12 @@ async def analyze_pliego_and_check(
     db: Session = Depends(get_db),
 ):
     content = await file.read()
-    analysis = pliego_analyzer.analyze(content, file.content_type or "application/pdf")
+    analyzer = (
+        PliegoAnalyzer(api_key=user.company.ai_api_key)
+        if user.company.ai_api_key and user.company.ai_provider == "gemini"
+        else pliego_analyzer
+    )
+    analysis = analyzer.analyze(content, file.content_type or "application/pdf")
     check_res = check_package_readiness(
         PackageCheckRequest(process_id=process_id, required_categories=analysis.required_categories),
         user=user,

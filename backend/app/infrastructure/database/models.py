@@ -10,6 +10,8 @@ class Company(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     nit: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
+    ai_provider: Mapped[str] = mapped_column(String(50), default="gemini")
+    ai_api_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     users = relationship("User", back_populates="company")

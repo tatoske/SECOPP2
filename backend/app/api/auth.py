@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import create_access_token, get_current_user, hash_password, verify_password
 from app.infrastructure.database.models import Company, User
 from app.infrastructure.database.session import get_db
 
@@ -66,3 +66,28 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         company_name=user.company.name,
         user_name=user.full_name,
     )
+
+
+class AiConfigIn(BaseModel):
+    ai_provider: str = "gemini"
+    ai_api_key: str = ""
+
+
+@router.get("/ai-config")
+def get_ai_config(user: User = Depends(get_current_user)):
+    key = user.company.ai_api_key or ""
+    masked = f"{key[:4]}...{key[-4:]}" if len(key) > 8 else ("Configurada" if key else "")
+    return {"ai_provider": user.company.ai_provider, "has_key": bool(key), "masked_key": masked}
+
+
+@router.put("/ai-config")
+def update_ai_config(
+    payload: AiConfigIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    user.company.ai_provider = payload.ai_provider
+    if payload.ai_api_key.strip():
+        user.company.ai_api_key = payload.ai_api_key.strip()
+    db.commit()
+    return {"status": "updated", "ai_provider": user.company.ai_provider, "has_key": bool(user.company.ai_api_key)}
